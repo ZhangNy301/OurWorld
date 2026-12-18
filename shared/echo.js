@@ -140,6 +140,7 @@ export function terrain(map, w, cave) {
 }
 export function home(p, id = 1) {
   Object.assign(p, spawn(id), {
+    warp: (p.warp || 0) + 1,
     seals: p.seals,
     tired: false,
     cave: false,

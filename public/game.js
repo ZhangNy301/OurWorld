@@ -1,3 +1,4 @@
+import { prediction } from "./prediction.js";
 import { samoyed } from "./samoyed.js";
 import {
   place,
@@ -117,7 +118,12 @@ export function game({
     else send({ action });
   }
   const updateTrail = trail(scene, map, p);
-  const history = [];
+  const net = prediction(map);
+  let lastPacket = performance.now(),
+    maxGap = 0,
+    gap = 0,
+    lag = 0;
+  const visible = new T.Vector3();
   let yaw = p.yaw,
     pitch = 0.107,
     first = false,
@@ -326,7 +332,11 @@ export function game({
       fps = Math.round((frames * 1000) / (now - stamp));
       frames = 0;
       stamp = now;
-      if (!offline) send({ ping: Math.round(performance.now()) });
+      if (!offline) {
+        send({ ping: Math.round(performance.now()) });
+        gap = Math.round(Math.max(maxGap, performance.now() - lastPacket));
+        maxGap = 0;
+      }
       slow = fps < 36 && !document.hidden ? slow + 1 : 0;
       if (!manual && !low && slow >= 3) {
         low = true;
@@ -334,6 +344,7 @@ export function game({
         toast("自动切换流畅画质 · P 可切换");
       }
     }
+    if (!offline) net.reconcile(p, w, elapsed);
     elapsed += dt;
     hour = (hour + dt / 60) % 24;
     yaw += (held("ArrowRight") - held("ArrowLeft")) * dt * 2;
@@ -353,8 +364,8 @@ export function game({
       yaw,
     };
     if (connected) {
-      if (jump || elapsed - lastSent >= 0.04) {
-        send(input);
+      if (!offline && (jump || elapsed - lastSent >= 0.04)) {
+        send(net.input(input, elapsed - dt));
         lastSent = elapsed;
       }
       const count = Math.max(1, Math.ceil(dt * 40));
@@ -364,10 +375,6 @@ export function game({
         if (offline) step(map, L, w, [p], dt / count);
       }
     }
-    if (!offline) {
-      history.push({ t: now, x: p.x, z: p.z, y: p.y });
-      while (history.length > 1 && history[0].t < now - 800) history.shift();
-    }
     jump = false;
     const space = p.cave ? below : scene;
     if (avatar.root.parent !== space) {
@@ -376,23 +383,25 @@ export function game({
     }
     if (avatar.root.parent !== space) space.add(avatar.root);
     const floor = terrain(map, w, p.cave);
-    avatar.root.position.set(p.x, p.y, p.z);
+    net.display(p, dt, visible);
+    avatar.root.position.copy(visible);
     avatar.root.rotation.y = -yaw;
     avatar.animate(p, elapsed);
     dress(p, elapsed);
-    const head = p.y + 1.56;
+    const head = visible.y + 1.56;
     look.set(
       Math.sin(yaw) * Math.cos(pitch),
       -Math.sin(pitch),
       -Math.cos(yaw) * Math.cos(pitch),
     );
-    cameraPoint.set(p.x, head, p.z);
+    cameraPoint.set(visible.x, head, visible.z);
     if (!first) {
       for (let i = 0.2; i < (p.glide ? 7.2 : 5.45); i += 0.2) {
-        v.set(p.x, head + (p.glide ? 1.5 : 0.68), p.z).addScaledVector(
-          look,
-          -i,
-        );
+        v.set(
+          visible.x,
+          head + (p.glide ? 1.5 : 0.68),
+          visible.z,
+        ).addScaledVector(look, -i);
         if (
           (!p.cave &&
             Math.abs(v.x) < 3.44 &&
@@ -468,6 +477,12 @@ export function game({
     if (elapsed - lastHUD > 0.15) {
       updateHUD();
       updateTrail(elapsed, fps, ping, low);
+      if (!offline) {
+        const stats = $("quest").querySelector("small");
+        stats.textContent +=
+          " · 收包间隔峰值 " + gap + " ms · 模拟超时 " + lag + " ms";
+        stats.style.color = ping >= 500 || gap >= 500 ? "#ffbc82" : "";
+      }
       ui.draw(w, party());
       lastHUD = elapsed;
     }
@@ -487,43 +502,12 @@ export function game({
       if (data.adventure) w = data.adventure;
       const me = data.players.find((a) => a.id === id);
       if (!me) return;
-      // Compare with our position when the input was sent, not the current camera.
-      const then = performance.now() - Math.min(500, ping ?? 50);
-      const ref = history.find((sample) => sample.t >= then) ?? p;
-      const dx = me.x - ref.x,
-        dz = me.z - ref.z,
-        error = Math.hypot(dx, dz);
-      const dy = me.y - ref.y;
       if (!me.hero) return;
-      const switched = me.cave !== p.cave;
-      if (switched) {
-        Object.assign(p, me);
-        history.length = 0;
-        yaw = me.yaw = 0;
-      }
-      p.hero = me.hero;
-      p.guard = me.guard;
-      p.signal = me.signal;
-      p.rollYaw = me.rollYaw;
-      p.roll = me.roll;
-      p.seals = me.seals ?? 0;
-      if (switched || error > 4 || Math.abs(dy) > 6) {
-        Object.assign(p, me);
-        history.length = 0;
-      } else {
-        if (!p.moving || error > 0.3) {
-          p.x += dx * 0.16;
-          p.z += dz * 0.16;
-        }
-        if (Math.abs(dy) > 0.55) {
-          p.y += dy * 0.16;
-          p.vy += (me.vy - p.vy) * 0.18;
-        }
-        if (Math.abs(me.energy - p.energy) > 6) {
-          p.energy = me.energy;
-          p.tired = me.tired;
-        }
-      }
+      const now = performance.now();
+      maxGap = Math.max(maxGap, now - lastPacket);
+      lastPacket = now;
+      lag = data.lag ?? 0;
+      net.receive(me);
       remote = data.players.filter((a) => a.id !== id);
       for (const a of remote)
         if (!others.has(a.id)) {
@@ -545,6 +529,7 @@ export function game({
     },
     disconnect() {
       connected = false;
+      net.reset();
       reset();
     },
     adventure: () => w,

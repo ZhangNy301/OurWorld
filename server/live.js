@@ -62,6 +62,8 @@ export function live(server, store, auth, origin, limit, cookie) {
         p,
         ws,
         keys: {},
+        seq: 0,
+        held: 0,
         last: Date.now(),
         count: 0,
       };
@@ -107,6 +109,11 @@ export function live(server, store, auth, origin, limit, cookie) {
           Math.abs(a.yaw) > 1e7
         )
           return;
+        if (a.seq !== undefined) {
+          if (!Number.isSafeInteger(a.seq) || a.seq <= peer.seq) return;
+          peer.seq = a.seq;
+          peer.held = 0;
+        }
         peer.keys = {
           f: a.f,
           r: a.r,
@@ -134,15 +141,29 @@ export function live(server, store, auth, origin, limit, cookie) {
       };
     });
   });
-  let tick = 0;
+  let tick = 0,
+    lastTick = performance.now(),
+    peak = 0,
+    lag = 0;
   const timer = setInterval(() => {
-    if (!peers.size) return;
+    const now = performance.now();
+    if (!peers.size) {
+      lastTick = now;
+      return;
+    }
+    peak = Math.max(peak, now - lastTick - 25);
+    lastTick = now;
+    if (tick % 40 === 0) {
+      lag = Math.round(peak);
+      peak = 0;
+    }
     hour = (hour + 1 / 2400) % 24;
     tick++;
     const players = [];
     for (const a of peers.values()) {
       if (Date.now() - a.last > 500) a.keys = {};
       walk(map, w, a.p, a.keys, 1 / 40);
+      a.held++;
       a.keys.jump = false;
       if (tick % 40 === 0) a.count = 0;
       if (tick % 800 === 0) a.heartbeat();
@@ -150,9 +171,15 @@ export function live(server, store, auth, origin, limit, cookie) {
     step(map, L, w, party(), 1 / 40);
     if (tick % 2 === 0) {
       for (const a of peers.values())
-        players.push({ ...a.p, id: a.id, name: a.name });
+        players.push({
+          ...a.p,
+          seq: a.seq,
+          held: a.held,
+          id: a.id,
+          name: a.name,
+        });
       const payload = JSON.stringify(
-        { players, hour, adventure: tick % 4 === 0 ? w : undefined },
+        { players, hour, lag, adventure: tick % 4 === 0 ? w : undefined },
         (key, v) =>
           typeof v === "number" && !Number.isInteger(v)
             ? Math.round(v * 1000) / 1000

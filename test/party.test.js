@@ -115,6 +115,10 @@ test(
     await until(() =>
       clients.every((c) => c.w.dog.cave && c.w.dog.owner === 1),
     );
+    clients[0].send({ seq: 7, f: 0, r: 0, yaw: 0 });
+    await until(() =>
+      clients[0].players.some((p) => p.id === 1 && p.seq === 7 && p.held >= 1),
+    );
     // Walk around the two boxes using ordinary input messages from both clients.
     async function steer(c, id, target) {
       await until(() => {

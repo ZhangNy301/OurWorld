@@ -8,6 +8,7 @@ for (const f of [
   "index.html",
   "app.js",
   "game.js",
+  "prediction.js",
   "art.js",
   "land.js",
   "trail.js",
