@@ -7,10 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -30,9 +30,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: main
+          fetch-depth: 0
       - name: Exercise deployment, data migration, preview isolation and rollback on an ephemeral runner
-        run: bash test/release.sh
+        run: |
+          git switch -C main "$GITHUB_SHA"
+          bash test/release.sh
