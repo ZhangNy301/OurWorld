@@ -227,6 +227,38 @@ export function campsite(scene) {
     for (const y of [0.08, 0.6])
       box(crate, 0x714937, 0, y, 0, 0.75, 0.09, 0.74);
   }
+  // Batch static camp geometry. Keep point lights and animated emissive parts separate.
+  g.updateWorldMatrix(true, true);
+  const xyz = [],
+    tints = [],
+    remove = [];
+  g.traverse((m) => {
+    if (!m.isMesh || m.material.isMeshBasicMaterial) return;
+    const geom = m.geometry.index
+      ? m.geometry.toNonIndexed()
+      : m.geometry.clone();
+    geom.applyMatrix4(m.matrixWorld);
+    xyz.push(...geom.attributes.position.array);
+    for (let i = 0; i < geom.attributes.position.count; i++)
+      tints.push(...m.material.color.toArray());
+    remove.push(m);
+    geom.dispose();
+  });
+  remove.forEach((m) => m.removeFromParent());
+  const combined = new T.BufferGeometry();
+  combined.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+  combined.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
+  combined.computeVertexNormals();
+  const campMesh = new T.Mesh(
+    combined,
+    new T.MeshStandardMaterial({
+      flatShading: true,
+      vertexColors: true,
+      side: T.DoubleSide,
+    }),
+  );
+  campMesh.receiveShadow = campMesh.castShadow = true;
+  scene.add(campMesh);
   return (time) => {
     light.intensity = 7 + Math.sin(time * 14) * 1.6;
     flames.forEach((m, i) => {
@@ -288,9 +320,42 @@ export function explorer(scene, index) {
       0.105,
       boots,
     );
+  const wing = group(root, 0, 2.46, 0);
+  for (const side of [-1, 1]) {
+    const tip = [2.3 * side, -0.44, 0.54];
+    beam(wing, [0, 0.13, -0.7], tip, 0.04, boots);
+    beam(
+      wing,
+      [side * 0.68, -1.16, 0],
+      [side * 1.35, -0.21, 0.05],
+      0.017,
+      wool,
+    );
+    const points = [
+      [0, 0.13, -0.7],
+      [side * 0.08, 0.05, 1.12],
+      [side * 1.27, -0.12, 0.68],
+      tip,
+    ];
+    for (let i = 1; i < 3; i++) {
+      const geom = new T.BufferGeometry();
+      geom.setAttribute(
+        "position",
+        new T.Float32BufferAttribute(
+          [...points[0], ...points[i], ...points[i + 1]],
+          3,
+        ),
+      );
+      geom.computeVertexNormals();
+      wing.add(new T.Mesh(geom, mat(i === 1 ? 0x19aaa6 : 0xffc250)));
+    }
+  }
+  wing.visible = false;
   return {
     root,
     animate(p, time) {
+      wing.visible = !!p.glide;
+      wing.rotation.z = Math.sin(time * 2) * 0.056;
       const a = time * (p.run ? 14 : 9),
         wave = p.moving ? Math.sin(a) * 0.71 : 0;
       body.rotation.x = p.swim ? -1.08 : p.run && p.moving ? -0.16 : 0;

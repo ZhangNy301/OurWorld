@@ -10,6 +10,7 @@ for (const f of [
   "game.js",
   "art.js",
   "land.js",
+  "trail.js",
   "style.css",
   "admin.js",
   "admin.html",

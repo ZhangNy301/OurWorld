@@ -378,3 +378,30 @@ article p {
     background: #112c30dc;
   }
 }
+#quest {
+  position: absolute;
+  top: 88px;
+  left: 2%;
+  background: linear-gradient(90deg, #102828d9, #10282895 76%, transparent);
+  padding: 10px 31px 10px 14px;
+  border-left: 3px solid #ffda7d;
+  font-size: 13px;
+  line-height: 1.8;
+  text-shadow: 0 1px 4px #142729;
+}
+#quest b {
+  font-size: 15px;
+  color: #ffe29e;
+}
+#quest progress {
+  display: block;
+  width: 174px;
+  height: 7px;
+  accent-color: #70efd4;
+  margin: 6px 0;
+}
+#quest small {
+  font: 600 11px system-ui;
+  letter-spacing: 0.7px;
+  color: white;
+}

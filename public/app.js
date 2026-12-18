@@ -49,7 +49,7 @@ async function menu(mode, p, draw) {
   }
   if (mode === "menu") {
     inside.innerHTML =
-      "<h2>探索菜单</h2><p>单击画面锁定鼠标，Esc 释放。也可用方向键环顾。<br>WASD 移动　Shift 奔跑　空格跳跃　入水自动游泳<br>V 切换视角　M 地图　F8 共创　H 菜单</p><p>种子 " +
+      "<h2>探索菜单</h2><p>单击画面锁定鼠标，Esc 释放。也可用方向键环顾。<br>WASD 移动　Shift 奔跑　空格跳跃　入水自动游泳<br>风台上按空格升空，空中按住空格滑翔，W 前进。<br>P 切换画质　V 切换视角　M 地图　F8 共创　H 菜单</p><p>种子 " +
       seed +
       "　·　" +
       coords +
@@ -58,7 +58,7 @@ async function menu(mode, p, draw) {
       "</button>" +
       (offline ? '<button id="new">新建随机岛屿</button>' : "");
     $("home").onclick = () => {
-      if (offline) Object.assign(p, spawn());
+      if (offline) Object.assign(p, spawn(), { seals: p.seals, tired: false });
       else send({ home: true });
       panel.close();
     };
@@ -159,6 +159,10 @@ function connect() {
   ));
   s.onmessage = (e) => {
     const msg = JSON.parse(e.data);
+    if (msg.pong !== undefined) {
+      active?.ping(performance.now() - msg.pong);
+      return;
+    }
     if (msg.type === "hello") {
       seed = msg.seed;
       if (!active) {

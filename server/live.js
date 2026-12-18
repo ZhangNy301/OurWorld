@@ -64,8 +64,12 @@ export function live(server, store, auth, origin, limit, cookie) {
         } catch {
           return;
         }
+        if (Number.isSafeInteger(a?.ping)) {
+          ws.send(JSON.stringify({ pong: a.ping }));
+          return;
+        }
         if (a?.home === true) {
-          Object.assign(p, spawn(user.id));
+          Object.assign(p, spawn(user.id), { seals: p.seals, tired: false });
           peer.keys = {};
           return;
         }
@@ -80,6 +84,7 @@ export function live(server, store, auth, origin, limit, cookie) {
         peer.keys = {
           f: a.f,
           r: a.r,
+          wing: a.wing === true,
           run: a.run === true,
           yaw: a.yaw,
           jump: peer.keys.jump || a.jump === true,

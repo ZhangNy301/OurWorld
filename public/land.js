@@ -194,7 +194,7 @@ function scatter(scene, map) {
   }
   // Local batches let the renderer cull distant forest and shadow casters.
   const chunks = [];
-  function tiled(geometry, entries, cast = true, size = 104, range = 380) {
+  function tiled(geometry, entries, cast = true, size = 80, range = 242) {
     const cells = new Map();
     for (const row of entries) {
       const key = Math.floor(row[0] / size) + "," + Math.floor(row[2] / size);
@@ -214,11 +214,11 @@ function scatter(scene, map) {
         (p.x - center.x) ** 2 + (p.z - center.z) ** 2 < (range + radius) ** 2;
     }
   }
-  tiled(new T.CylinderGeometry(0.69, 1, 1, 5), trunks);
+  tiled(new T.CylinderGeometry(0.69, 1, 1, 5), trunks, true, 80, 145);
   tiled(new T.ConeGeometry(1, 1, 7), tops);
 
-  tiled(new T.ConeGeometry(1, 1, 3), grass, false, 30, 42);
-  tiled(new T.IcosahedronGeometry(), flowers, false, 30, 48);
+  tiled(new T.ConeGeometry(1, 1, 3), grass, false, 30, 27);
+  tiled(new T.IcosahedronGeometry(), flowers, false, 30, 32);
   for (let j = 0; j < 125; j++) {
     let x = rnd() * 13 - 6.5,
       z = rnd() * 10 - 7;
@@ -235,20 +235,20 @@ function scatter(scene, map) {
       rnd() * 6,
     ]);
   }
-  tiled(new T.DodecahedronGeometry(), stones);
+  tiled(new T.IcosahedronGeometry(), stones);
   const cloud = batch(new T.DodecahedronGeometry(), clouds, false, true);
   const foam = batch(new T.BoxGeometry(), ripples, false);
   return { cloud, foam, cull };
 }
 export function landscape(renderer, scene, map, camera) {
-  scene.fog = new T.FogExp2(0xffedce, 0.004);
+  scene.fog = new T.FogExp2(0xffedce, 0.0049);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.PCFShadowMap;
   const sun = new T.DirectionalLight(0xffe1ac, 2.15),
     ambient = new T.HemisphereLight(0xd8f2ff, 0xffdbb7, 1.69);
   const shadow = sun.shadow;
   sun.castShadow = true;
-  shadow.mapSize.set(1536, 1536);
+  shadow.mapSize.set(896, 896);
   Object.assign(shadow.camera, {
     left: -26,
     right: 26,
@@ -302,6 +302,8 @@ export function landscape(renderer, scene, map, camera) {
   );
   scene.add(sky);
   return (time, hour, p) => {
+    const low = scene.userData.low;
+    sun.castShadow = !low;
     const angle = ((hour - 6) * Math.PI) / 12,
       day = clamp(0.55 + Math.sin(angle) * 1.8),
       dusk = clamp(1 - Math.abs(Math.sin(angle)) * 3);
