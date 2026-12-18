@@ -1,6 +1,6 @@
 import { WebSocketServer } from "ws";
 import { world, move, spawn } from "../shared/world.js";
-export function live(server, store, auth, origin, limit) {
+export function live(server, store, auth, origin, limit, cookie) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 }),
     peers = new Map(),
     map = world(store.world.seed);
@@ -37,6 +37,7 @@ export function live(server, store, auth, origin, limit) {
         return ws.close(4003, "当前营地已满，请稍后再试");
       const p = user.pos ? JSON.parse(user.pos) : spawn(user.id);
       const peer = {
+        session: cookie(req),
         id: user.id,
         name: user.name,
         p,

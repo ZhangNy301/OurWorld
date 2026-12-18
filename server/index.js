@@ -128,7 +128,7 @@ export function start({
             (origins.some((o) => o.startsWith("https://")) ? "; Secure" : ""),
         );
       if (post && path === "/api/login") {
-        if (busy >= 4) return fail("稍后重试", 429);
+        if (busy >= 6) return fail("稍后重试", 429);
         busy++;
         try {
           setCookie(await store.login(data));
@@ -151,7 +151,8 @@ export function start({
       const { id, admin } = user;
       if (post && path === "/api/logout") {
         store.logout(cookie(req));
-        room.peers.get(id)?.ws.close(4001, "已退出");
+        const peer = room.peers.get(id);
+        if (peer && peer.session === cookie(req)) peer.ws.close(4001, "已退出");
         setCookie("");
         return ok({ ok: true });
       }
@@ -253,7 +254,7 @@ export function start({
       if (!res.headersSent) fail("请求失败", 500);
     }
   });
-  const room = live(server, store, auth, origin, limit);
+  const room = live(server, store, auth, origin, limit, cookie);
   server.listen(port, host, () =>
     console.log("OurWorld listening on " + host + ":" + server.address().port),
   );

@@ -175,7 +175,6 @@ function connect() {
     active?.disconnect();
     if (e.code === 4001 || e.code === 4003) {
       $("intro").hidden = false;
-      $("auth").hidden = false;
       $("loading").textContent = e.reason || "会话结束，请重新登录";
       $("auth").hidden = true;
       const retry = document.createElement("button");

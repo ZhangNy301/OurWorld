@@ -35,8 +35,7 @@ test(
       });
     }
     const cookies = [],
-      clients = [],
-      names = [];
+      clients = [];
     function connect(cookie) {
       const ws = new WebSocket(origin.replace("http", "ws") + "/live", {
         origin,
@@ -58,12 +57,12 @@ test(
         .status,
       403,
     );
-    for (let i = 0; i < 6; i++) {
-      const r = await request(
-        "login",
-        "",
-        credentials(i, i ? app.store.invite() : code),
-      );
+    const registrations = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        request("login", "", credentials(i, i ? app.store.invite() : code)),
+      ),
+    );
+    for (const [i, r] of registrations.entries()) {
       assert.equal(r.status, 200);
       cookies.push(r.headers.get("set-cookie").split(";")[0]);
       if (i < 5) {
@@ -89,13 +88,21 @@ test(
       const s = msgs.at(-1).players;
       assert.equal(s.length, 5);
       assert.equal(new Set(s.map((x) => x.name)).size, 5);
-      assert.ok(s[0].z > 3 && s[0].z < 8);
-      assert.ok(s[0].x < 1);
+      assert.ok(
+        s[0].z > a.msgs[0].state.z + 1 && s[0].z < a.msgs[0].state.z + 6,
+      );
+      assert.equal(s[0].x, a.msgs[0].state.x);
     }
     await request("ideas", cookies[3], { title: "滑翔", body: "从峰顶出发" });
     await request("vote", cookies[1], { id: 1 });
     const rows = await (await request("ideas", cookies[0])).json();
     assert.equal(rows[0].votes, 1);
+    assert.equal((await request("publish", cookies[2], { id: 1 })).status, 403);
+    const manager = await request("login", "", credentials(0, ""));
+    const otherSession = manager.headers.get("set-cookie").split(";")[0];
+    await request("logout", otherSession, {});
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(a.ws.readyState, 1);
     const seed = app.store.world.seed;
     await shutdown();
     await boot();
