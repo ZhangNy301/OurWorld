@@ -54,6 +54,7 @@ export function live(server, store, auth, origin, limit, cookie) {
         return ws.close(4003, "当前营地已满，请稍后再试");
       const p = user.pos ? JSON.parse(user.pos) : spawn(user.id);
       prepare(p);
+      p.id = user.id;
       const peer = {
         session: cookie(req),
         id: user.id,

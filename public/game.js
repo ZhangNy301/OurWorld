@@ -1,3 +1,4 @@
+import { samoyed } from "./samoyed.js";
 import {
   place,
   expedition,
@@ -98,7 +99,7 @@ export function game({
   const map = world(seed),
     renderLand = landscape(renderer, scene, map, camera),
     atlas = drawAtlas(map);
-  const p = { ...state },
+  const p = { ...state, id },
     avatar = explorer(scene, (id - 1) % coats.length);
   prepare(p);
   const L = place(map),
@@ -108,6 +109,7 @@ export function game({
     party = () => [p, ...remote];
   let w = adventure || expedition(L);
   const ui = interfaceUI(map, L, p, toast, command);
+  const renderDog = samoyed(scene, below, map, ui.music);
   function command(action) {
     if (!connected) return;
     if (action === "hit" && !p.hero.cd) ui.music.cue("hit");
@@ -190,6 +192,7 @@ export function game({
     }
     for (const e of w.enemies)
       if (!e.dead && p.cave === e.cave) dot(e.x, e.z, "#db3049", 6);
+    if (w.dog?.cave === p.cave) dot(w.dog.x, w.dog.z, "#ff7daa", full ? 9 : 6);
     const marker = goal(map, L, w, p)[2];
     dot(marker.x, marker.z, "#10f5e0", 10);
     for (const a of remote)
@@ -253,6 +256,9 @@ export function game({
     if (e.repeat) return;
     keys[e.code] = true;
     const action = {
+      KeyY: "pat",
+      KeyT: "buddy",
+      KeyX: "fetch",
       KeyJ: "hit",
       KeyE: "use",
       KeyF: "eat",
@@ -405,6 +411,27 @@ export function game({
     camera.position.copy(cameraPoint);
     camera.lookAt(v.copy(cameraPoint).add(look));
     camera.updateMatrixWorld();
+    const portrait = renderDog(
+      w,
+      p,
+      remote,
+      camera,
+      elapsed,
+      dt,
+      !first &&
+        !p.moving &&
+        !p.glide &&
+        !p.swim &&
+        p.hero.hp > 0 &&
+        !p.hero.cd &&
+        !p.hero.safe &&
+        !p.roll &&
+        !p.guard &&
+        !p.cave &&
+        !$("panel").open,
+    );
+    $("hud").classList.toggle("petting", portrait);
+    if (portrait) avatar.root.visible = false;
     for (const a of remote) {
       const o = others.get(a.id);
       o.root.visible = a.cave === p.cave;

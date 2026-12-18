@@ -14,11 +14,13 @@ for (const f of [
   "echo-view.js",
   "echo-ui.js",
   "sound.js",
+  "samoyed.js",
   "style.css",
   "admin.js",
   "admin.html",
 ])
   files.set("/" + f, "public/" + f);
+files.set("/shared/samoyed.js", "shared/samoyed.js");
 files.set("/shared/echo.js", "shared/echo.js");
 files.set("/shared/world.js", "shared/world.js");
 for (const f of ["three.module.min.js", "three.core.min.js"])

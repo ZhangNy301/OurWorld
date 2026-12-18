@@ -48,7 +48,24 @@ export function sound() {
       return muted;
     },
     cue(type) {
-      if (type === "hit") {
+      if (!ctx || muted) return;
+      if (type === "woof") {
+        for (const offset of [0, 0.15]) {
+          const now = ctx.currentTime + offset;
+          const osc = ctx.createOscillator(),
+            gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(352, now);
+          osc.frequency.exponentialRampToValueAtTime(635, now + 0.038);
+          osc.frequency.exponentialRampToValueAtTime(198, now + 0.119);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + 0.023);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain).connect(master);
+          osc.start(now);
+          osc.stop(now + 0.125);
+        }
+      } else if (type === "hit") {
         note(98, 0.17, 0.14, 0, "triangle");
         note(530, 0.12, 0.05);
       } else if (type === "hurt") note(61, 0.45, 0.28, 0, "triangle");

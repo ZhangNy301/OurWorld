@@ -493,3 +493,31 @@ article p {
   color: #ffdc84;
   font-size: 22px;
 }
+#puppy {
+  position: absolute;
+  bottom: 13.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border: 1px solid #ffbfafaa;
+  background: #23313bea;
+  color: #fff1db;
+  font: 650 14px/1.4 system-ui;
+  border-radius: 22px;
+  white-space: nowrap;
+}
+#puppy::before {
+  content: "◆";
+  color: #ff99a2;
+  margin-right: 8px;
+}
+@media (max-height: 620px) {
+  #puppy {
+    bottom: 12%;
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+}
+#hud.petting > :not(.top) {
+  visibility: hidden;
+}

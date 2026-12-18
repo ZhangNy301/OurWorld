@@ -77,11 +77,43 @@ test(
       }
       assert.fail("timed out waiting for shared state");
     }
+    // Both clients have old saves by the gate. Return to camp, interact, then resume there.
+    const before = clients.map((c) => ({ ...c.hello.state }));
+    for (const c of clients) c.send({ home: true });
+    await until(() =>
+      clients.every(
+        (c) =>
+          c.players?.length === 2 &&
+          c.players.every((p) => Math.abs(p.z - 2) < 0.1),
+      ),
+    );
+    clients[0].send({ action: "buddy", owner: 2 });
+    await until(() => clients.every((c) => c.w.dog?.owner === 1));
+    clients[1].send({ action: "buddy" });
+    await until(() => clients[1].players[1].hero.msg?.includes("同伴"));
+    assert.equal(clients[1].w.dog.owner, 1);
+    await pause(400);
+    clients[1].send({ action: "pat" });
+    await until(() =>
+      clients.every((c) => c.w.dog.turn === 2 && c.w.dog.portrait),
+    );
+    clients[0].send({ action: "fetch" });
+    await until(() => clients.every((c) => c.w.dog.ball?.caught));
+    await until(() =>
+      clients.every((c) => !c.w.dog.ball && c.w.dog.turn === 1),
+    );
+    for (let i = 0; i < 2; i++) {
+      const { x, y, z } = before[i];
+      Object.assign(app.room.peers.get(i + 1).p, { x, y, z });
+    }
     for (const c of clients) c.send({ action: "use" });
     await until(() =>
       clients.every(
         (c) => c.players?.length === 2 && c.players.every((p) => p.cave),
       ),
+    );
+    await until(() =>
+      clients.every((c) => c.w.dog.cave && c.w.dog.owner === 1),
     );
     // Walk around the two boxes using ordinary input messages from both clients.
     async function steer(c, id, target) {
@@ -110,6 +142,7 @@ test(
     await until(() => !app.room.peers.has(1));
     const re = await connect(cookies[0]);
     assert.ok(re.w.open && re.hello.state.cave);
+    assert.equal(re.w.dog.owner, 1);
     await stop();
     await boot();
     const back = await connect(cookies[0]);
@@ -117,5 +150,6 @@ test(
     assert.equal(back.hello.state.hero.weapon, "bow");
     assert.equal(back.hello.state.seals, 5);
     assert.equal(back.hello.seed, map.seed);
+    assert.equal(back.w.dog.owner, 1);
   },
 );

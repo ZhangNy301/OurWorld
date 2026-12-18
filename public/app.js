@@ -55,7 +55,7 @@ async function menu(mode, p, draw) {
   }
   if (mode === "menu") {
     inside.innerHTML =
-      "<h2>探索菜单</h2><p>单击画面锁定鼠标，Esc 释放。也可用方向键环顾。<br>WASD 移动　Shift 奔跑　空格跳跃　入水自动游泳<br>风台上按空格升空，空中按住空格滑翔，W 前进。<br>E 互动　B 行囊　C 攀爬　G 集合信号　N 静音<br>J 攻击　K 格挡　Q 闪避　1 切换武器　F 暖汤<br>P 切换画质　V 切换视角　M 地图　F8 共创　H 菜单</p><p>种子 " +
+      "<h2>探索菜单</h2><p>单击画面锁定鼠标，Esc 释放。也可用方向键环顾。<br>WASD 移动　Shift 奔跑　空格跳跃　入水自动游泳<br>风台上按空格升空，空中按住空格滑翔，W 前进。<br>E 互动　B 行囊　C 攀爬　G 集合信号　N 静音<br>J 攻击　K 格挡　Q 闪避　1 切换武器　F 暖汤<br>糯米（粉点）　Y 摸头　T 跟随或等候　X 扔球<br>P 切换画质　V 切换视角　M 地图　F8 共创　H 菜单</p><p>种子 " +
       seed +
       "　·　" +
       coords +

@@ -88,7 +88,7 @@ function stars(parent, n, r, height) {
   return o;
 }
 // Merge rigid scenery in local coordinates. Animated parts remain separate.
-function bake(root) {
+export function bake(root) {
   root.updateWorldMatrix(true, true);
   const inv = root.matrixWorld.clone().invert();
   for (const lit of [true, false]) {

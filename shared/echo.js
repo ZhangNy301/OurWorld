@@ -1,4 +1,5 @@
 // Echoes of the Drowned Bell. All mutable rules run on the server or solo host.
+import { dogActions, puppy, interactDog, stepDog } from "./samoyed.js";
 import { clamp, move, spawn, random } from "./world.js";
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const guide = { x: 2.55, z: 0.35, name: "守灯人 · 岚" },
@@ -20,6 +21,7 @@ export const actions = [
   "reset",
   "home",
   "flare",
+  ...dogActions,
 ];
 export function prepare(p) {
   p.hero ??= {
@@ -97,6 +99,7 @@ export function expedition(layout) {
   const { gate } = layout;
   return {
     time: 0,
+    dog: puppy(),
     open: false,
     boxes: boxes(),
     cool: {},
@@ -394,6 +397,11 @@ function hitEnemy(w, e, p, damage, party) {
 export function act(map, L, w, p, party, action) {
   const h = p.hero;
   if (!h.hp) return;
+  if (dogActions.includes(action)) {
+    if ((h.dogUntil || 0) > w.time) return;
+    h.dogUntil = w.time + 0.32;
+    return notify(p, interactDog(map, w, p, action));
+  }
   if (action === "home") {
     home(p);
     return;
@@ -560,6 +568,7 @@ export function act(map, L, w, p, party, action) {
 }
 export function step(map, L, w, party, dt) {
   w.time += dt;
+  stepDog(map, w, party, dt);
   for (const p of party) {
     const h = p.hero;
     for (const key of ["cd", "safe", "dodge", "interact"])

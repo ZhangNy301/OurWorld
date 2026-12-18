@@ -29,6 +29,11 @@ try {
   await page.click("form button");
   await page.waitForSelector("#hud");
   await page.waitForSelector("#life");
+  await page.waitForSelector("#puppy");
+  await page.keyboard.press("t");
+  await page.waitForFunction(() =>
+    document.getElementById("puppy").textContent.includes("等我"),
+  );
   await page.keyboard.press("b");
   await page.waitForSelector(".stash");
   await page.keyboard.press("Escape");
@@ -48,7 +53,7 @@ try {
   assert.match(await page.innerText("article"), /桥梁/);
   assert.deepEqual(errors, []);
   console.log(
-    "Browser passed: signup, 3D HUD, satchel, camera, F8, map, admin.",
+    "Browser passed: signup, 3D HUD, shared puppy, satchel, camera, F8, map, admin.",
   );
 } finally {
   await b.close();
