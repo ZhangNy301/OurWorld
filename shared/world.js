@@ -138,10 +138,32 @@ export function world(seed) {
         if (cells.get(i + "," + j)?.some(hit)) return true;
     return false;
   }
-  return { seed, grid, n, step, trees, height, noise, blocked, river };
+  // Keep the v1 generation stream untouched. Search outward for clear ground.
+  const shrines = [
+    [-2, -11, "启风台"],
+    [79, -83, "河谷双环"],
+    [-132, -195, "云岭之眼"],
+  ].map(([cx, cz, name]) => {
+    for (let k = 0; k < 1800; k++) {
+      const x = cx + Math.round(Math.sin(k * 2.4) * Math.sqrt(k)),
+        z = cz + Math.round(Math.cos(k * 2.4) * Math.sqrt(k)),
+        y = height(x, z);
+      if (
+        y > 1 &&
+        !blocked(x, z) &&
+        !trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 10)
+      )
+        return { x, y, z, name };
+    }
+    return { x: cx, y: height(cx, cz), z: cz, name };
+  });
+  return { shrines, seed, grid, n, step, trees, height, noise, blocked, river };
 }
 export function spawn(id = 1) {
   return {
+    seals: 0,
+    energy: 100,
+    glide: false,
     x: [-1.65, 0, 1.7, -3.45, 3.45, 0][(id - 1) % 6],
     y: 4.8,
     z: id % 6 === 0 ? 5 : 2,
@@ -155,26 +177,61 @@ export function spawn(id = 1) {
 export function move(map, p, input, dt) {
   const { f = 0, r = 0, run = false, yaw = p.yaw, jump = false } = input;
   const magnitude = Math.hypot(f, r);
-  const speed = ((p.swim ? 3.8 : run ? 9 : 4.6) * dt) / Math.max(1, magnitude);
+  p.energy ??= 100;
+  p.seals ??= 0;
+  const floor = map.height(p.x, p.z);
+  const onGround = p.y <= floor + 0.03 && !p.swim;
+  const site = map.shrines.findIndex(
+    (s) => Math.hypot(p.x - s.x, p.z - s.z) < 3.2,
+  );
+  if (site >= 0 && onGround) p.seals |= 1 << site;
+  const launch = site >= 0 && onGround && jump;
+  const gust =
+    !launch && p.seals === 7 && run && jump && onGround && p.energy >= 45;
+  if (gust) p.energy -= 45;
+  if (launch) p.energy = 100;
+  if (p.energy <= 0) p.tired = true;
+  if (p.energy > 22) p.tired = false;
+  p.glide = !!(
+    input.wing &&
+    !p.swim &&
+    !onGround &&
+    p.vy <= 0 &&
+    !p.tired &&
+    p.y > floor + 0.08
+  );
+  p.run = !!(run && magnitude && onGround && !p.tired);
+  p.energy = clamp(
+    p.energy + dt * (p.glide ? -7 : p.run ? -10 : onGround ? 17 : 0),
+    0,
+    100,
+  );
+  const speed =
+    ((p.glide ? 13 : p.swim ? 3.8 : p.run ? 9 : 4.6) * dt) /
+    Math.max(1, magnitude);
   const dx = (Math.sin(yaw) * f + Math.cos(yaw) * r) * speed;
   const dz = (-Math.cos(yaw) * f + Math.sin(yaw) * r) * speed;
-  const floor = map.height(p.x, p.z);
-  if (jump && p.y <= floor + 0.03 && !p.swim) p.vy = 7.5;
+
+  if (jump && p.y <= floor + 0.03 && !p.swim)
+    p.vy = launch ? 34 : gust ? 24 : 7.5;
+  const escaping = map.blocked(p.x, p.z);
   const can = (x, z) =>
-    !map.blocked(x, z) && map.height(x, z) < p.y + 0.38 + speed * 0.95;
+    (escaping || p.y > map.height(x, z) + 2.9 || !map.blocked(x, z)) &&
+    map.height(x, z) < p.y + 0.38 + speed * 0.95;
   if (can(p.x + dx, p.z)) p.x = clamp(p.x + dx, -500, 500);
   if (can(p.x, p.z + dz)) p.z = clamp(p.z + dz, -500, 500);
   const ground = map.height(p.x, p.z);
   p.vy -= 20 * dt;
+  if (p.glide) p.vy = Math.max(p.vy, -1.75);
   p.y += p.vy * dt;
   if (p.y <= Math.max(ground, -1.03)) {
     p.y = Math.max(ground, -1.03);
     p.vy = 0;
+    p.glide = false;
   }
   p.swim = ground < -1 && p.y < -0.85;
   p.moving = !!magnitude;
   p.yaw = yaw;
-  p.run = !!run;
 }
 export function region(p) {
   return p.swim

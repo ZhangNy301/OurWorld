@@ -194,7 +194,21 @@ function scatter(scene, map) {
   }
   // Local batches let the renderer cull distant forest and shadow casters.
   const chunks = [];
-  function tiled(geometry, entries, cast = true, size = 104, range = 380) {
+  const gust = { value: 0 };
+  function flutter(shader) {
+    shader.uniforms.gust = gust;
+    shader.vertexShader =
+      "uniform float gust;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+     #include <begin_vertex>
+     float phase=gust*2.+dot(instanceMatrix[3].xz,vec2(.3,.24));
+     transformed.x+=sin(phase)*(.5+position.y)*.19;
+    `,
+      );
+  }
+  function tiled(geometry, entries, cast = true, size = 80, range = 242) {
     const cells = new Map();
     for (const row of entries) {
       const key = Math.floor(row[0] / size) + "," + Math.floor(row[2] / size);
@@ -203,6 +217,8 @@ function scatter(scene, map) {
     }
     for (const rows of cells.values()) {
       const mesh = batch(geometry, rows, cast);
+      if (entries === grass || entries === tops)
+        mesh.material.onBeforeCompile = flutter;
       mesh.computeBoundingSphere();
       chunks.push({ mesh, range });
     }
@@ -214,11 +230,11 @@ function scatter(scene, map) {
         (p.x - center.x) ** 2 + (p.z - center.z) ** 2 < (range + radius) ** 2;
     }
   }
-  tiled(new T.CylinderGeometry(0.69, 1, 1, 5), trunks);
+  tiled(new T.CylinderGeometry(0.69, 1, 1, 5), trunks, true, 80, 145);
   tiled(new T.ConeGeometry(1, 1, 7), tops);
 
-  tiled(new T.ConeGeometry(1, 1, 3), grass, false, 30, 42);
-  tiled(new T.IcosahedronGeometry(), flowers, false, 30, 48);
+  tiled(new T.ConeGeometry(1, 1, 3), grass, false, 30, 27);
+  tiled(new T.IcosahedronGeometry(), flowers, false, 30, 32);
   for (let j = 0; j < 125; j++) {
     let x = rnd() * 13 - 6.5,
       z = rnd() * 10 - 7;
@@ -235,20 +251,20 @@ function scatter(scene, map) {
       rnd() * 6,
     ]);
   }
-  tiled(new T.DodecahedronGeometry(), stones);
+  tiled(new T.IcosahedronGeometry(), stones);
   const cloud = batch(new T.DodecahedronGeometry(), clouds, false, true);
   const foam = batch(new T.BoxGeometry(), ripples, false);
-  return { cloud, foam, cull };
+  return { cloud, foam, cull, gust };
 }
 export function landscape(renderer, scene, map, camera) {
-  scene.fog = new T.FogExp2(0xffedce, 0.004);
+  scene.fog = new T.FogExp2(0xffedce, 0.0049);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.PCFShadowMap;
   const sun = new T.DirectionalLight(0xffe1ac, 2.15),
     ambient = new T.HemisphereLight(0xd8f2ff, 0xffdbb7, 1.69);
   const shadow = sun.shadow;
   sun.castShadow = true;
-  shadow.mapSize.set(1536, 1536);
+  shadow.mapSize.set(896, 896);
   Object.assign(shadow.camera, {
     left: -26,
     right: 26,
@@ -261,7 +277,7 @@ export function landscape(renderer, scene, map, camera) {
   shadow.bias = -0.0004;
   shadow.normalBias = 0.032;
   scene.add(sun, sun.target, ambient, ground(map));
-  const { cloud, foam, cull } = scatter(scene, map);
+  const { cloud, foam, cull, gust } = scatter(scene, map);
   const water = new T.Mesh(
     new T.PlaneGeometry(2300, 2300),
     new T.MeshStandardMaterial({
@@ -272,6 +288,21 @@ export function landscape(renderer, scene, map, camera) {
       opacity: 0.8,
     }),
   );
+  water.material.onBeforeCompile = (shader) => {
+    shader.uniforms.gust = gust;
+    shader.fragmentShader =
+      "uniform float gust;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+   #include <color_fragment>
+   vec2 coord=(vec4(-vViewPosition,1.) * viewMatrix).xz;
+   coord+=cameraPosition.xz;
+   float rip=sin(coord.x*1.7+gust+sin(coord.y*4.))+cos(coord.y*7.+gust*1.8+sin(coord.x*2.));
+   diffuseColor.rgb+=vec3(.26,.46,.4)*smoothstep(1.63,2.,rip);
+   `,
+      );
+  };
   water.rotation.x = -Math.PI / 2;
   water.receiveShadow = true;
   scene.add(water);
@@ -301,7 +332,11 @@ export function landscape(renderer, scene, map, camera) {
     }),
   );
   scene.add(sky);
-  return (time, hour, p) => {
+  return (time, hour, p, climate = "") => {
+    const storm = climate === "阵雨";
+    gust.value = time;
+    const low = scene.userData.low;
+    sun.castShadow = !low;
     const angle = ((hour - 6) * Math.PI) / 12,
       day = clamp(0.55 + Math.sin(angle) * 1.8),
       dusk = clamp(1 - Math.abs(Math.sin(angle)) * 3);
@@ -322,6 +357,20 @@ export function landscape(renderer, scene, map, camera) {
       .copy(C(0x233059))
       .lerp(C(0xb5e3f3), day)
       .lerp(C(0xff9568), dusk * 0.8);
+    scene.fog.density = storm ? 0.0085 : 0.0049;
+    if (climate === "流云") {
+      uniforms.top.value.lerp(C(0x899cb0), 0.38);
+      scene.fog.density = 0.006;
+    }
+    if (climate === "星潮") {
+      uniforms.top.value.lerp(C(0x703baf), 0.78);
+      scene.fog.color.lerp(C(0xf2afb2), 0.55);
+      uniforms.day.value = 0;
+    }
+    if (storm) {
+      scene.fog.color.lerp(C(0x698593), 0.66);
+      uniforms.top.value.lerp(C(0x34485b), 0.82);
+    }
     uniforms.bottom.value.copy(scene.fog.color);
     sky.position.copy(camera.position);
     sun.target.position.set(Math.round(p.x), p.y, Math.round(p.z));
@@ -334,6 +383,10 @@ export function landscape(renderer, scene, map, camera) {
       .copy(C(0x232e58))
       .lerp(C(0xfff9f0), day)
       .lerp(C(0xffc09a), dusk);
+    if (storm) {
+      sun.intensity *= 0.42;
+      cloud.material.color.multiplyScalar(0.42);
+    }
     cloud.rotation.y = time * 0.0016;
     foam.position.x = 0.52 * Math.sin(time * 0.9);
     cull(p);
