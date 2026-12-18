@@ -1,6 +1,22 @@
+import {
+  place,
+  expedition,
+  prepare,
+  walk,
+  act,
+  step,
+  terrain,
+  goal,
+  tide,
+  weather,
+  exit,
+  plates,
+} from "../shared/echo.js";
+import { gear, vista } from "./echo-view.js";
+import { interfaceUI } from "./echo-ui.js";
 import { trail } from "./trail.js";
 import * as T from "three";
-import { world, move, coats, clamp, region } from "../shared/world.js";
+import { world, coats, clamp, region } from "../shared/world.js";
 import { landscape } from "./land.js";
 import { explorer } from "./art.js";
 const $ = (id) => document.getElementById(id);
@@ -40,7 +56,16 @@ function drawAtlas(map) {
   }
   return a;
 }
-export function game({ seed, id, state, hour, offline, send, menu }) {
+export function game({
+  seed,
+  id,
+  state,
+  adventure,
+  hour,
+  offline,
+  send,
+  menu,
+}) {
   const renderer = new T.WebGLRenderer({
     canvas: $("view"),
     antialias: true,
@@ -75,6 +100,20 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
     atlas = drawAtlas(map);
   const p = { ...state },
     avatar = explorer(scene, (id - 1) % coats.length);
+  prepare(p);
+  const L = place(map),
+    below = new T.Scene(),
+    renderEcho = vista(scene, below, map, L),
+    dress = gear(avatar.root),
+    party = () => [p, ...remote];
+  let w = adventure || expedition(L);
+  const ui = interfaceUI(map, L, p, toast, command);
+  function command(action) {
+    if (!connected) return;
+    if (action === "hit" && !p.hero.cd) ui.music.cue("hit");
+    if (offline) act(map, L, w, p, [p], action);
+    else send({ action });
+  }
   const updateTrail = trail(scene, map, p);
   const history = [];
   let yaw = p.yaw,
@@ -92,12 +131,13 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
   function drawMap(canvas, full = false) {
     const c = canvas.getContext("2d"),
       size = canvas.width,
-      scale = full ? size / 1024 : 1.24;
+      scale = p.cave ? size / 45 : full ? size / 1024 : 1.24;
     c.fillStyle = "#49adbd";
     c.fillRect(0, 0, size, size);
-    const X = (x) => size / 2 + (x - (full ? 0 : p.x)) * scale,
-      Z = (z) => size / 2 + (z - (full ? 0 : p.z)) * scale;
-    c.drawImage(atlas, X(-512), Z(-512), 1024 * scale, 1024 * scale);
+    const X = (x) => size / 2 + (x - (full || p.cave ? 0 : p.x)) * scale,
+      Z = (z) => size / 2 + (z - (full || p.cave ? 0 : p.z)) * scale;
+    if (!p.cave)
+      c.drawImage(atlas, X(-512), Z(-512), 1024 * scale, 1024 * scale);
     function dot(x, z, color, r) {
       c.beginPath();
       c.arc(X(x), Z(z), r, 0, Math.PI * 2);
@@ -107,11 +147,53 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
       c.strokeStyle = "white";
       c.stroke();
     }
-    map.shrines.forEach((s, i) =>
-      dot(s.x, s.z, p.seals & (1 << i) ? "#16c7ae" : "#ffb822", full ? 12 : 8),
-    );
-    dot(0, -3, "#cb702b", 8);
-    for (const a of remote) dot(a.x, a.z, coats[(a.id - 1) % 6], 8);
+    if (p.cave) {
+      c.fillStyle = "#1c2542";
+      c.fillRect(0, 0, size, size);
+      c.fillStyle = "#485574";
+      c.fillRect(X(-12), Z(-18), scale * 24, scale * 36);
+      c.fillStyle = "#181832";
+      c.fillRect(X(-12), Z(-0.5), scale * 24, scale);
+      if (w.open) {
+        c.fillStyle = "#485574";
+        c.fillRect(X(-3), Z(-0.6), 6 * scale, 1.2 * scale);
+      }
+      for (const s of plates) dot(s.x, s.z, "#faca72", scale);
+      for (const b of w.boxes) dot(b.x, b.z, "#b06535", scale);
+      dot(exit.x, exit.z, "#d17932", 7);
+    } else {
+      map.shrines.forEach((s, i) =>
+        dot(
+          s.x,
+          s.z,
+          p.seals & (1 << i) ? "#16c7ae" : "#ffb822",
+          full ? 12 : 8,
+        ),
+      );
+      dot(0, -3, "#cb702b", 8);
+      dot(L.gate.x, L.gate.z, "#73527a", 7);
+      if (tide(w)) dot(L.fall.x, L.fall.z, "#f447db", 10);
+      if (!full)
+        L.nodes.forEach((n, i) => {
+          if (!(w.cool[i] > w.time) && Math.hypot(n.x - p.x, n.z - p.z) < 30)
+            dot(
+              n.x,
+              n.z,
+              n.kind === "fruit"
+                ? "#e65035"
+                : n.kind === "ore"
+                  ? "#2165bf"
+                  : "#008153",
+              4,
+            );
+        });
+    }
+    for (const e of w.enemies)
+      if (!e.dead && p.cave === e.cave) dot(e.x, e.z, "#db3049", 6);
+    const marker = goal(map, L, w, p)[2];
+    dot(marker.x, marker.z, "#10f5e0", 10);
+    for (const a of remote)
+      if (a.cave === p.cave) dot(a.x, a.z, coats[(a.id - 1) % 6], 8);
     c.save();
     c.translate(X(p.x), Z(p.z));
     c.rotate(yaw);
@@ -141,9 +223,17 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
   function open(mode) {
     reset();
     document.exitPointerLock?.();
-    menu(mode, p, drawMap);
+    if (mode === "bag") ui.bag();
+    else menu(mode, p, drawMap);
   }
   const canvas = $("view");
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("mousedown", (e) => {
+    if (!document.pointerLockElement || $("panel").open) return;
+    if (e.button === 0) command("hit");
+    if (e.button === 2) keys.Mouse2 = true;
+  });
+  window.addEventListener("mouseup", () => delete keys.Mouse2);
   canvas.onclick = () => {
     if (!document.pointerLockElement)
       canvas.requestPointerLock?.()?.catch(() => toast("按住鼠标拖动视角"));
@@ -162,6 +252,18 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
     }
     if (e.repeat) return;
     keys[e.code] = true;
+    const action = {
+      KeyJ: "hit",
+      KeyE: "use",
+      KeyF: "eat",
+      Digit1: "equip",
+      KeyQ: "roll",
+      KeyG: "flare",
+      KeyR: "reset",
+    }[e.code];
+    if (action) command(action);
+    if (e.code === "KeyB") open("bag");
+    if (e.code === "KeyN") toast(ui.music.mute() ? "已静音" : "环境音开启");
     if (e.code === "KeyP") {
       manual = true;
       low = !low;
@@ -206,7 +308,7 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
       : connected
         ? remote.length + 1 + " 人在线"
         : "重连中";
-    $("region").textContent = region(p);
+    $("region").textContent = p.cave ? "沉钟庭" : region(p);
     drawMap($("mini"));
     if ($("atlas")) drawMap($("atlas"), true);
   }
@@ -238,6 +340,8 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
       f: held("KeyW") - held("KeyS"),
       r: held("KeyD") - held("KeyA"),
       run: !!(keys.ShiftLeft || keys.ShiftRight),
+      climb: !!keys.KeyC,
+      guard: !!(keys.KeyK || keys.Mouse2),
       wing: !!keys.Space,
       jump,
       yaw,
@@ -248,16 +352,28 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
         lastSent = elapsed;
       }
       const count = Math.max(1, Math.ceil(dt * 40));
-      for (let j = 0; j < count; j++) move(map, p, input, dt / count);
+      for (let j = 0; j < count; j++) {
+        walk(map, w, p, input, dt / count);
+        input.jump = false;
+        if (offline) step(map, L, w, [p], dt / count);
+      }
     }
     if (!offline) {
       history.push({ t: now, x: p.x, z: p.z, y: p.y });
       while (history.length > 1 && history[0].t < now - 800) history.shift();
     }
     jump = false;
+    const space = p.cave ? below : scene;
+    if (avatar.root.parent !== space) {
+      yaw = 0;
+      pitch = 0.175;
+    }
+    if (avatar.root.parent !== space) space.add(avatar.root);
+    const floor = terrain(map, w, p.cave);
     avatar.root.position.set(p.x, p.y, p.z);
     avatar.root.rotation.y = -yaw;
     avatar.animate(p, elapsed);
+    dress(p, elapsed);
     const head = p.y + 1.56;
     look.set(
       Math.sin(yaw) * Math.cos(pitch),
@@ -272,8 +388,14 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
           -i,
         );
         if (
-          v.y < Math.max(0.1, map.height(v.x, v.z) + 0.19) ||
-          (map.blocked(v.x, v.z) && v.y < map.height(v.x, v.z) + 2.6)
+          (!p.cave &&
+            Math.abs(v.x) < 3.44 &&
+            v.z >= 9.93 &&
+            v.z < 16 &&
+            v.y < map.height(0, 12) + 5.65) ||
+          v.y < Math.max(0.1, floor.height(v.x, v.z) + 0.19) ||
+          (floor.blocked(v.x, v.z) &&
+            (p.cave || v.y < floor.height(v.x, v.z) + 2.6))
         )
           break;
         cameraPoint.copy(v);
@@ -285,9 +407,19 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
     camera.updateMatrixWorld();
     for (const a of remote) {
       const o = others.get(a.id);
+      o.root.visible = a.cave === p.cave;
+      if (!o.root.visible) {
+        o.name.hidden = true;
+        continue;
+      }
+      if (o.root.parent !== space) {
+        space.add(o.root);
+        o.root.position.set(a.x, a.y, a.z);
+      }
       o.root.position.lerp(v.set(a.x, a.y, a.z), 1 - Math.exp(-dt * 14));
       o.root.rotation.y = -a.yaw;
       o.animate(a, elapsed);
+      o.dress(a, elapsed);
       v.y += 2.4;
       const near = v.distanceTo(camera.position) < 64;
       v.project(camera);
@@ -309,10 +441,12 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
     if (elapsed - lastHUD > 0.15) {
       updateHUD();
       updateTrail(elapsed, fps, ping, low);
+      ui.draw(w, party());
       lastHUD = elapsed;
     }
-    renderLand(elapsed, hour, p);
-    renderer.render(scene, camera);
+    if (!p.cave) renderLand(elapsed, hour, p, weather(w));
+    renderEcho(w, p, party(), camera, elapsed, dt);
+    renderer.render(space, camera);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -323,6 +457,7 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
     sync(data) {
       connected = true;
       hour = data.hour;
+      if (data.adventure) w = data.adventure;
       const me = data.players.find((a) => a.id === id);
       if (!me) return;
       // Compare with our position when the input was sent, not the current camera.
@@ -332,8 +467,20 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
         dz = me.z - ref.z,
         error = Math.hypot(dx, dz);
       const dy = me.y - ref.y;
+      if (!me.hero) return;
+      const switched = me.cave !== p.cave;
+      if (switched) {
+        Object.assign(p, me);
+        history.length = 0;
+        yaw = me.yaw = 0;
+      }
+      p.hero = me.hero;
+      p.guard = me.guard;
+      p.signal = me.signal;
+      p.rollYaw = me.rollYaw;
+      p.roll = me.roll;
       p.seals = me.seals ?? 0;
-      if (error > 4 || Math.abs(dy) > 6) {
+      if (switched || error > 4 || Math.abs(dy) > 6) {
         Object.assign(p, me);
         history.length = 0;
       } else {
@@ -354,6 +501,7 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
       for (const a of remote)
         if (!others.has(a.id)) {
           const o = explorer(scene, (a.id - 1) % 6);
+          o.dress = gear(o.root);
           o.root.position.set(a.x, a.y, a.z);
           o.name = document.createElement("span");
           o.name.className = "label";
@@ -364,7 +512,7 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
       for (const [key, o] of others)
         if (!remote.some((a) => a.id === key)) {
           o.name.remove();
-          scene.remove(o.root);
+          o.root.removeFromParent();
           others.delete(key);
         }
     },
@@ -372,6 +520,7 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
       connected = false;
       reset();
     },
+    adventure: () => w,
     position: p,
     setHour: (h) => (hour = h),
   };

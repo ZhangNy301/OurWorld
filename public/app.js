@@ -1,10 +1,15 @@
 import { game, toast, postcard } from "./game.js";
+import { home } from "../shared/echo.js";
 import { spawn } from "../shared/world.js";
 const $ = (s) => document.getElementById(s),
   offline = location.protocol === "file:" || window.OURWORLD_DEMO;
 const panel = $("panel"),
   inside = $("inside");
-let active, socket, user, seed;
+let active,
+  socket,
+  user,
+  seed,
+  resetIsland = false;
 const repo = "https://github.com/ZhangNy301/OurWorld";
 async function api(path, data) {
   const r = await fetch(
@@ -32,6 +37,7 @@ function local(key, value) {
 }
 $("close").onclick = () => panel.close();
 panel.onclose = () => {
+  if (panel.open) return;
   inside.replaceChildren();
   document.activeElement.blur();
 };
@@ -41,7 +47,7 @@ async function menu(mode, p, draw) {
   const coords = "X " + Math.round(p.x) + "　Z " + Math.round(p.z);
   if (mode === "map") {
     inside.innerHTML =
-      '<h2>岛屿地图</h2><canvas width="750" height="750" id="atlas"></canvas><p>橙点为营地　·　每边约 1 km　·　' +
+      '<h2>岛屿地图</h2><canvas width="750" height="750" id="atlas"></canvas><p>青色为任务目标　·　橙色为营地或出口　·　' +
       coords +
       "</p>";
     draw($("atlas"), true);
@@ -49,7 +55,7 @@ async function menu(mode, p, draw) {
   }
   if (mode === "menu") {
     inside.innerHTML =
-      "<h2>探索菜单</h2><p>单击画面锁定鼠标，Esc 释放。也可用方向键环顾。<br>WASD 移动　Shift 奔跑　空格跳跃　入水自动游泳<br>风台上按空格升空，空中按住空格滑翔，W 前进。<br>P 切换画质　V 切换视角　M 地图　F8 共创　H 菜单</p><p>种子 " +
+      "<h2>探索菜单</h2><p>单击画面锁定鼠标，Esc 释放。也可用方向键环顾。<br>WASD 移动　Shift 奔跑　空格跳跃　入水自动游泳<br>风台上按空格升空，空中按住空格滑翔，W 前进。<br>E 互动　B 行囊　C 攀爬　G 集合信号　N 静音<br>J 攻击　K 格挡　Q 闪避　1 切换武器　F 暖汤<br>P 切换画质　V 切换视角　M 地图　F8 共创　H 菜单</p><p>种子 " +
       seed +
       "　·　" +
       coords +
@@ -58,7 +64,7 @@ async function menu(mode, p, draw) {
       "</button>" +
       (offline ? '<button id="new">新建随机岛屿</button>' : "");
     $("home").onclick = () => {
-      if (offline) Object.assign(p, spawn(), { seals: p.seals, tired: false });
+      if (offline) home(p);
       else send({ home: true });
       panel.close();
     };
@@ -74,9 +80,11 @@ async function menu(mode, p, draw) {
     };
     if (offline)
       $("new").onclick = () => {
-        if (confirm("生成新岛屿并重置本地位置？")) {
+        if (confirm("生成新岛屿将清空本地角色、背包和冒险进度，继续吗？")) {
           local("seed", Math.floor(Math.random() * 2147483646));
           local("pos", spawn());
+          local("echo", null);
+          resetIsland = true;
           location.reload();
         }
       };
@@ -212,12 +220,19 @@ async function init() {
       seed,
       id: 1,
       state: local("pos") || spawn(),
+      adventure: local("echo"),
       hour: 9.3,
       offline: true,
       send,
       menu,
     });
-    setInterval(() => local("pos", active.position), 2500);
+    function save() {
+      if (resetIsland) return;
+      local("pos", active.position);
+      local("echo", active.adventure());
+    }
+    setInterval(save, 2500);
+    window.addEventListener("pagehide", save);
     return;
   }
   user = await api("me");

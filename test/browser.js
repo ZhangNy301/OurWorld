@@ -19,7 +19,8 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
-    if (m.type() === "error") console.log(m.text().slice(0, 200));
+    if (/Shader Error|VALIDATE_STATUS|gl\.getProgramInfoLog/i.test(m.text()))
+      errors.push(m.text().slice(0, 200));
   });
   await page.goto(url);
   await page.fill("[name=name]", "林野");
@@ -27,6 +28,11 @@ try {
   await page.fill("[name=invite]", app.store.invite(true));
   await page.click("form button");
   await page.waitForSelector("#hud");
+  await page.waitForSelector("#life");
+  await page.keyboard.press("b");
+  await page.waitForSelector(".stash");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".stash", { state: "hidden" });
   await page.keyboard.press("v");
   await page.waitForSelector("#reticle");
   await page.keyboard.press("F8");
@@ -41,7 +47,9 @@ try {
   await page.waitForSelector("article");
   assert.match(await page.innerText("article"), /桥梁/);
   assert.deepEqual(errors, []);
-  console.log("Browser passed: signup, 3D HUD, camera, F8, map, admin.");
+  console.log(
+    "Browser passed: signup, 3D HUD, satchel, camera, F8, map, admin.",
+  );
 } finally {
   await b.close();
   app.stop();

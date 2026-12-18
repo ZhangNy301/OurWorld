@@ -367,6 +367,14 @@ export function explorer(scene, index) {
         leg.rotation.x = p.vy ? side * 0.46 : wave * side;
         arm.rotation.x = p.swim ? Math.sin(a + side) * 1.5 : -leg.rotation.x;
         arm.rotation.z = side * (p.vy ? 1.23 : 0.12);
+        if (p.climbing) {
+          arm.rotation.z = side * 0.25;
+          arm.rotation.x = 2.25 + wave * side;
+          leg.rotation.x = 0.38 - wave * side;
+        }
+        if (p.guard && side === -1) arm.rotation.x = 1.23;
+        if (p.hero?.cd && side === 1)
+          arm.rotation.x = Math.sin(p.hero.cd * 5) * 1.57;
       }
     },
   };
