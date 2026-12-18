@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OurWorld · 松风营地</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud" hidden>
+      <div class="top">
+        <div class="brand glass">
+          <svg viewBox="0 0 40 32" width="36" fill="none">
+            <path
+              d="M2 27L16 5l7 11 5-7 10 18H2Z"
+              stroke="#ffda80"
+              stroke-linejoin="round"
+              stroke-width="3"
+            />
+            <path
+              d="m10 16 6 2 5-5M22 16l6 11"
+              stroke="#ffda80"
+              stroke-width="3"
+            />
+            <circle cx="34" cy="4" r="3" fill="#ffda80" /></svg
+          ><strong>OurWorld</strong><i></i><span id="region">松风营地</span>
+        </div>
+        <div class="glass meta">
+          <span id="clock"></span><i></i><span id="online"></span>
+        </div>
+      </div>
+      <div id="compass">
+        <div id="bearing"></div>
+        <b>▼</b>
+      </div>
+      <div id="names"></div>
+      <div id="reticle"></div>
+      <div class="bottom">
+        <div class="glass keys">
+          <span><kbd>WASD</kbd>移动</span><span><kbd>Shift</kbd>奔跑</span
+          ><span><kbd>空格</kbd>跳跃</span><span><kbd>V</kbd>视角</span
+          ><button id="ideas"><kbd>F8</kbd>共创</button
+          ><button id="options"><kbd>H</kbd>菜单</button>
+        </div>
+        <button id="radar" aria-label="打开地图">
+          <canvas id="mini" width="300" height="300"></canvas><b>N</b>
+        </button>
+      </div>
+      <div id="notice"></div>
+    </div>
+    <div id="intro" class="veil">
+      <section>
+        <small>OURWORLD　/　01</small>
+        <h1>OurWorld</h1>
+        <p id="loading">正在准备世界…</p>
+        <form id="auth" hidden>
+          <label
+            >昵称<input
+              name="name"
+              required
+              maxlength="16"
+              autocomplete="username"
+          /></label>
+          <label
+            >密码<input
+              name="password"
+              type="password"
+              required
+              minlength="10"
+              maxlength="128"
+              autocomplete="current-password"
+          /></label>
+          <label id="join"
+            >邀请码<input
+              name="invite"
+              placeholder="首次加入时填写"
+              autocomplete="off"
+          /></label>
+          <p id="authError"></p>
+          <button class="primary">进入世界　→</button>
+        </form>
+      </section>
+    </div>
+    <dialog id="panel">
+      <button id="close" aria-label="关闭">×</button
+      ><small>OURWORLD　/　<span id="tag"></span></small>
+      <div id="inside"></div>
+    </dialog>
+    <script type="importmap">
+      { "imports": { "three": "/three.module.min.js" } }
+    </script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

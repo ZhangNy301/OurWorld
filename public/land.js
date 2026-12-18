@@ -29,6 +29,7 @@ function ground(map) {
   mesh.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   mesh.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   mesh.setIndex(indices);
+  mesh.computeVertexNormals();
   const m = new T.Mesh(
     mesh,
     new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
@@ -201,7 +202,7 @@ function scatter(scene, map) {
   return { cloud, foam };
 }
 export function landscape(renderer, scene, map, camera) {
-  scene.fog = new T.FogExp2(0xffedce, 0.0035);
+  scene.fog = new T.FogExp2(0xffedce, 0.004);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const sun = new T.DirectionalLight(0xffe1ac, 2.15),
@@ -217,6 +218,7 @@ export function landscape(renderer, scene, map, camera) {
     near: 0.1,
     far: 130,
   });
+  shadow.camera.updateProjectionMatrix();
   shadow.bias = -0.0004;
   shadow.normalBias = 0.032;
   scene.add(sun, sun.target, ambient, ground(map));
@@ -279,7 +281,7 @@ export function landscape(renderer, scene, map, camera) {
       .lerp(C(0x967cbb), dusk * 0.6);
     scene.fog.color
       .copy(C(0x233059))
-      .lerp(C(0xfff2d8), day)
+      .lerp(C(0xb5e3f3), day)
       .lerp(C(0xff9568), dusk * 0.8);
     uniforms.bottom.value.copy(scene.fog.color);
     sky.position.copy(camera.position);

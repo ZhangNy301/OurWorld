@@ -69,8 +69,8 @@ export function world(seed) {
       Math.pow(noise(x, z, 95), 1.5) * 89 +
       noise(x, z, 39) * 26 +
       noise(x, z, 12) * 8;
-    const peaks = ramp(70, 225, Math.max(-z, Math.abs(x) * 0.74, z * 0.56));
-    let h = mix(4.8, hills, ramp(21, 100, r)) + mountains * peaks;
+    const peaks = ramp(105, 300, Math.max(-z, Math.abs(x) * 0.74, z * 0.56));
+    let h = mix(4.8, hills, ramp(37, 178, r)) + mountains * peaks;
     h = Math.min(
       h,
       (451 - coast) * 0.47,
@@ -138,7 +138,7 @@ export function world(seed) {
 }
 export function spawn(id = 1) {
   return {
-    x: [0, -1.7, 1.7, -3, 3, 0][(id - 1) % 6],
+    x: [-1.12, -2.45, 1.7, -3, 3, 0][(id - 1) % 6],
     y: 4.8,
     z: id % 6 === 0 ? 5 : 2,
     yaw: 0,

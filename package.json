@@ -1,0 +1,25 @@
+{
+  "name": "ourworld",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js",
+    "invite": "node server/invite.js",
+    "demo": "node ops/demo.js",
+    "smoke": "node test/browser.js"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "ws": "8.23.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3"
+  }
+}
