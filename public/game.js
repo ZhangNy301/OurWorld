@@ -312,3 +312,30 @@ export function game({ seed, id, state, hour, offline, send, menu }) {
     setHour: (h) => (hour = h),
   };
 }
+// The login illustration is rendered once, using a public sample seed.
+export function postcard() {
+  const canvas = $("view");
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  const aspect = innerWidth / innerHeight;
+  renderer.setSize(
+    Math.min(1680, innerWidth),
+    Math.min(1680, innerWidth) / aspect,
+    false,
+  );
+  const camera = new T.PerspectiveCamera(56, aspect, 0.1, 1450);
+  const scene = new T.Scene(),
+    map = world(87122);
+  const land = landscape(renderer, scene, map, camera);
+  const actor = explorer(scene, 0);
+  actor.root.position.set(-1.1, 4.8, 1.35);
+  actor.root.rotation.y = -0.6;
+  camera.position.set(2.5, 8.24, 9);
+  camera.lookAt(aspect > 1.2 ? -5.2 : 0, 6.95, -3);
+  land(1.42, 8.1, { x: 0, y: 4.8, z: 0 });
+  renderer.render(scene, camera);
+  renderer.dispose();
+}

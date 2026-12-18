@@ -71,6 +71,10 @@ export function world(seed) {
       noise(x, z, 12) * 8;
     const peaks = ramp(105, 300, Math.max(-z, Math.abs(x) * 0.74, z * 0.56));
     let h = mix(4.8, hills, ramp(37, 178, r)) + mountains * peaks;
+    // A broken alpine ridge frames the northern valley.
+    const ridge = Math.abs(z + 325 + 38 * Math.sin(x * 0.019 + phase));
+    h +=
+      clamp(1 - ridge / 85) * (46 + 47 * noise(x, z, 38) + 9 * noise(x, z, 9));
     h = Math.min(
       h,
       (451 - coast) * 0.47,
@@ -138,7 +142,7 @@ export function world(seed) {
 }
 export function spawn(id = 1) {
   return {
-    x: [-1.12, -2.45, 1.7, -3, 3, 0][(id - 1) % 6],
+    x: [-1.65, 0, 1.7, -3.45, 3.45, 0][(id - 1) % 6],
     y: 4.8,
     z: id % 6 === 0 ? 5 : 2,
     yaw: 0,

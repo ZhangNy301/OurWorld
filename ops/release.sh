@@ -78,6 +78,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 git archive "$sha" -- public shared server package.json package-lock.json | tar -x -C "$work"
 cp Dockerfile "$work/"
+chmod -R u=rwX,go=rX "$work"/{server,public,shared,package.json,package-lock.json}
 image="ourworld:$sha"
 docker build --tag "$image" "$work"
 vol="$name-$(date +%s)-${sha:0:8}"
@@ -95,7 +96,7 @@ if exists "$name"; then
   old=true
 fi
 recover(){
-  if [[ $(docker inspect -f '{{index .Config.Labels "ourworld.release"}}' "$name" 2>/dev/null || true) == "$vol" ]]; then docker rm -f "$name" || true; fi
+  if [[ $(docker inspect -f '{{index .Config.Labels "ourworld.release"}}' "$name" 2>/dev/null || true) == "$vol" ]]; then docker logs --tail 18 "$name" >&2 || true; docker rm -f "$name" || true; fi
   if $old; then docker rename "$name-previous" "$name"; docker start "$name"; fi
   die "New release failed. Old data preserved."
 }

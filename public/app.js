@@ -1,4 +1,4 @@
-import { game, toast } from "./game.js";
+import { game, toast, postcard } from "./game.js";
 import { spawn } from "../shared/world.js";
 const $ = (s) => document.getElementById(s),
   offline = location.protocol === "file:" || window.OURWORLD_DEMO;
@@ -177,10 +177,29 @@ function connect() {
       $("intro").hidden = false;
       $("auth").hidden = false;
       $("loading").textContent = e.reason || "会话结束，请重新登录";
-      if (active) $("auth").onsubmit = () => location.reload();
+      $("auth").hidden = true;
+      const retry = document.createElement("button");
+      retry.className = "primary";
+      retry.textContent = "重新连接";
+      retry.onclick = () => location.reload();
+      const exit = document.createElement("button");
+      exit.textContent = "退出账号";
+      exit.onclick = async () => {
+        await api("logout", {});
+        location.reload();
+      };
+      $("loading").after(retry, exit);
       return;
     }
-    setTimeout(connect, 2400);
+    setTimeout(async () => {
+      try {
+        if (!(await api("me")).id) {
+          location.reload();
+          return;
+        }
+      } catch {}
+      connect();
+    }, 2400);
   };
 }
 async function init() {
@@ -202,6 +221,7 @@ async function init() {
   if (user.id) connect();
   else {
     $("auth").hidden = false;
+    requestAnimationFrame(() => postcard());
     $("loading").textContent = "使用已有账号登录，或凭邀请码首次加入。";
     $("auth").onsubmit = async (e) => {
       e.preventDefault();

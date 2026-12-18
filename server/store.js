@@ -44,6 +44,7 @@ export function storage(dir = process.env.DATA_DIR || "data") {
   }
   async function login({ name, password, invite }) {
     if (
+      typeof name !== "string" ||
       !/^[\p{L}\p{N}_-]{1,16}$/u.test(name) ||
       typeof password !== "string" ||
       password.length < 10 ||

@@ -192,14 +192,53 @@ function scatter(scene, map) {
         rnd() * 0.22,
       ]);
   }
-  batch(new T.CylinderGeometry(0.69, 1, 1, 5), trunks);
-  batch(new T.ConeGeometry(1, 1, 7), tops);
-  batch(new T.DodecahedronGeometry(), stones);
-  batch(new T.ConeGeometry(1, 1, 3), grass, false);
-  batch(new T.IcosahedronGeometry(), flowers, false);
+  // Local batches let the renderer cull distant forest and shadow casters.
+  const chunks = [];
+  function tiled(geometry, entries, cast = true, size = 104, range = 380) {
+    const cells = new Map();
+    for (const row of entries) {
+      const key = Math.floor(row[0] / size) + "," + Math.floor(row[2] / size);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(row);
+    }
+    for (const rows of cells.values()) {
+      const mesh = batch(geometry, rows, cast);
+      mesh.computeBoundingSphere();
+      chunks.push({ mesh, range });
+    }
+  }
+  function cull(p) {
+    for (const { mesh, range } of chunks) {
+      const { center, radius } = mesh.boundingSphere;
+      mesh.visible =
+        (p.x - center.x) ** 2 + (p.z - center.z) ** 2 < (range + radius) ** 2;
+    }
+  }
+  tiled(new T.CylinderGeometry(0.69, 1, 1, 5), trunks);
+  tiled(new T.ConeGeometry(1, 1, 7), tops);
+
+  tiled(new T.ConeGeometry(1, 1, 3), grass, false, 30, 42);
+  tiled(new T.IcosahedronGeometry(), flowers, false, 30, 48);
+  for (let j = 0; j < 125; j++) {
+    let x = rnd() * 13 - 6.5,
+      z = rnd() * 10 - 7;
+    if (Math.hypot(x, z + 3) < 1) continue;
+    let size = 0.026 + rnd() * 0.11;
+    stones.push([
+      x,
+      4.807,
+      z,
+      size,
+      0.021,
+      size * 0.74,
+      j % 2 ? 0xd89f62 : 0xeabe85,
+      rnd() * 6,
+    ]);
+  }
+  tiled(new T.DodecahedronGeometry(), stones);
   const cloud = batch(new T.DodecahedronGeometry(), clouds, false, true);
   const foam = batch(new T.BoxGeometry(), ripples, false);
-  return { cloud, foam };
+  return { cloud, foam, cull };
 }
 export function landscape(renderer, scene, map, camera) {
   scene.fog = new T.FogExp2(0xffedce, 0.004);
@@ -222,7 +261,7 @@ export function landscape(renderer, scene, map, camera) {
   shadow.bias = -0.0004;
   shadow.normalBias = 0.032;
   scene.add(sun, sun.target, ambient, ground(map));
-  const { cloud, foam } = scatter(scene, map);
+  const { cloud, foam, cull } = scatter(scene, map);
   const water = new T.Mesh(
     new T.PlaneGeometry(2300, 2300),
     new T.MeshStandardMaterial({
@@ -297,6 +336,7 @@ export function landscape(renderer, scene, map, camera) {
       .lerp(C(0xffc09a), dusk);
     cloud.rotation.y = time * 0.0016;
     foam.position.x = 0.52 * Math.sin(time * 0.9);
+    cull(p);
     animateCamp(time);
   };
 }
