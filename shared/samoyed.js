@@ -55,7 +55,21 @@ function beside(map, w, d, p) {
   }
 }
 function throwBall(map, w, p) {
-  for (const angle of [0, 0.55, -0.55, 1.1, -1.1, 1.7, -1.7, Math.PI]) {
+  // Keep the flight and return visible past the third-person avatar.
+  let best,
+    longest = 0;
+  for (const angle of [
+    0.43,
+    -0.43,
+    0.8,
+    -0.8,
+    0,
+    1.2,
+    -1.2,
+    1.7,
+    -1.7,
+    Math.PI,
+  ]) {
     const yaw = p.yaw + angle;
     let end;
     for (let i = 0.3; i <= 8.2; i += 0.3) {
@@ -65,8 +79,10 @@ function throwBall(map, w, p) {
         break;
       if (i >= 3.2) end = { x, z };
     }
-    if (end)
-      return {
+    if (end && dist(end, p) > longest) {
+      longest = dist(end, p);
+      best = {
+        side: Math.sign(angle) || 1,
         ...end,
         fromX: p.x,
         fromY: p.y + 1.2,
@@ -74,7 +90,16 @@ function throwBall(map, w, p) {
         start: w.time,
         player: p.id,
       };
+      if (longest > 6.2) break;
+    }
   }
+  return best;
+}
+function returnPoint(map, w, p, b) {
+  const side = b.side || 1;
+  const x = p.x + 1.14 * side * Math.cos(p.yaw) + 0.57 * Math.sin(p.yaw);
+  const z = p.z + 1.14 * side * Math.sin(p.yaw) - 0.57 * Math.cos(p.yaw);
+  return clear(map, w, x, z, p.cave) ? { x, z } : p;
 }
 function happy(d, p, w, portrait = false) {
   d.portrait = portrait;
@@ -168,7 +193,10 @@ export function stepDog(map, w, party, dt) {
     } else if (!b.caught) {
       if (travel(map, w, d, b, dt, 0.52) && w.time - b.start >= 0.76)
         b.caught = true;
-    } else if (travel(map, w, d, player, dt, 1.38)) {
+    } else if (
+      dist(d, player) < 1.53 ||
+      travel(map, w, d, returnPoint(map, w, player, b), dt, 0.21)
+    ) {
       d.ball = null;
       happy(d, player, w);
       if (!owner) d.wait = w.time + 30;
