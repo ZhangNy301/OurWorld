@@ -23,3 +23,16 @@ jobs:
         with:
           name: OurWorld-offline
           path: OurWorld.html
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: main
+      - name: Exercise deployment, data migration, preview isolation and rollback on an ephemeral runner
+        run: bash test/release.sh

@@ -1,0 +1,25 @@
+name: 玩法提案
+description: 说说接下来想怎么玩
+title: "[玩法] "
+body:
+  - type: textarea
+    id: play
+    attributes:
+      label: 你希望在什么地方做什么？
+      placeholder: 在营地北面的小河上搭一座只能两个人合力放下的吊桥。
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: 大家怎么一起试玩，怎样算完成？
+      placeholder: 一人拉绳，另一人过桥。离开再回来，桥的位置正确。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开内容
+      options:
+        - label: 我已去掉邀请码、账号信息和私人聊天内容。
+          required: true

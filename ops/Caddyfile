@@ -1,0 +1,11 @@
+# Import this fragment into the existing Caddy configuration only after checking DNS.
+ourworld.play.ningyi.homes {
+    reverse_proxy 127.0.0.1:18787 {
+        header_up X-Real-IP {remote_host}
+    }
+}
+dev.play.ningyi.homes {
+    reverse_proxy 127.0.0.1:18787 {
+        header_up X-Real-IP {remote_host}
+    }
+}
